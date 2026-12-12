@@ -31,9 +31,11 @@ artifacts/**
 !artifacts/**/.gitkeep
 
 # ---- Deliverables ----
-# Committed: the 2-page PDF (task 5) and the Kaggle submission CSV (task 4).
+# Committed: the 2-page PDF (task 5).
+# Submission CSVs are regenerable notebook outputs, so they stay local only.
 # PLAYBOOK.html is a private study/walkthrough document, not a graded deliverable,
 # and it links into artifacts/figures which are not committed - so it stays local.
+deliverables/*.csv
 deliverables/PLAYBOOK.html
 *.zip
 
