@@ -1,98 +1,136 @@
 # ML_Group_22
 
-This is our Machine Learning project for NOVA IMS, Group 22. The dataset is "Everything & Then Some",
-and the question is whether a customer will buy again in the next 90 days. Kaggle scores F1, so F1 is
-what we chased.
+Repository: https://github.com/MohamedTrikiSoftwareEngineer/ML_Group_22
 
-We ended with a logistic regression over 125 columns. It scores 0.761 on folds cut in time order, 0.759
-in nested cross validation, 0.785 on a holdout from the later part of the data, and 0.795 on the public
-leaderboard. Answering yes every time gives 0.718 on the training rows and 0.721 on the folds the model is
-scored on, so the model is doing something, but the problem is not easy.
+Machine Learning project for NOVA IMS, Group 22. The task is to predict whether a customer will make a repeat purchase in the next 90 days (`repeat_purchase_90d`). Kaggle scores the submissions with F1.
 
-## Running it
+## Team
 
-We committed the notebooks after running them, so every table and figure is already inside the files and
-GitHub shows the analysis without installing anything. If you want to run it yourself:
+- Mohamed Triki: Naive Bayes and SVM notebooks
+- Wael Farhat: Random Forest notebook
+- Gustavo Carvalho: KNN and Logistic Regression notebooks
+
+## Results
+
+We trained five models and compared them with the same protocol: five chronological cross-validation folds with a 90-day gap, fold-safe preprocessing, feature selection and threshold tuning. The table reports the mean F1 across the five folds (CV F1). It does not use the out-of-fold predictions from the final assessment.
+
+| Model | Features | Decision threshold | Mean CV F1 |
+|---|---:|---:|---:|
+| Logistic Regression | 54 | 0.35 | 0.7637 |
+| SVM | 120 | 0.44 | 0.7635 |
+| Random Forest | 54 | 0.45 | 0.7629 |
+| KNN | 131 | 0.37 | 0.7579 |
+| Naive Bayes | 43 | 0.01 | 0.7474 |
+| Dummy (most frequent class) | - | - | 0.7207 |
+
+Logistic regression has the highest mean CV F1. The gap to SVM and Random Forest is small, at 0.0001 and 0.0007 F1, which is below the fold-to-fold standard deviation of about 0.02. We selected logistic regression for the final submission because it has the best mean CV F1 and its linear coefficients are easy to explain. The final model uses 54 features, elastic-net regularisation (`C = 1`, `l1_ratio = 0.25`), balanced class weights, the `saga` solver and a threshold of 0.35.
+
+Each model notebook saves its own Kaggle submission CSV when it runs. These files are generated locally and are not stored in the repository. Each one has 986 rows, columns `ID,repeat_purchase_90d`, the IDs in `sample_submission.csv` order and binary predictions.
+
+## Repository layout
+
+```text
+.
+├── notebooks/
+│   ├── Exploration/Group22_Exploration.ipynb
+│   ├── KNN/Group22_KNN.ipynb
+│   ├── Logistic Regression/Group22_Logistic_Regression.ipynb
+│   ├── Naive Bayes/Group22_Naive_Bayes.ipynb
+│   ├── Random Forest/Group22_RF.ipynb
+│   ├── SVM/Group22_SVM.ipynb
+│   └── Open-Ended Section/Group22_Open-Ended_Section.ipynb
+├── data/
+├── environment.yml
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
+
+`artifacts/` is created by the notebooks on each run and is ignored by Git. The generated `*_raw.csv`, `*_clean.csv` and `*_prep.csv` tables in `data/` are also ignored. Git tracks only the four course input files in `data/`.
+
+## What each notebook does
+
+`notebooks/Exploration/Group22_Exploration.ipynb` checks the raw tables: column roles, duplicates, missing values, invalid values, distributions, correlations, customer metadata and drift between train and test. It also writes `data/train_raw.csv`, `data/test_raw.csv` and `data/clientes_raw.csv`. The SVM, Naive Bayes and Random Forest notebooks read those files, so run the exploration notebook first.
+
+Each model folder holds one complete workflow: cleaning, imputation, encoding, scaling, feature selection, hyperparameter search, threshold tuning, assessment and test predictions.
+
+- `KNN/Group22_KNN.ipynb` selects 131 features and tunes `n_neighbors`, `weights` and `metric`.
+- `Logistic Regression/Group22_Logistic_Regression.ipynb` trains the selected model on 54 features. It also reports coefficients, odds ratios and the comparison of both feature sets.
+- `Naive Bayes/Group22_Naive_Bayes.ipynb` tunes `var_smoothing` and compares a Gaussian model on both feature sets.
+- `Random Forest/Group22_RF.ipynb` tunes the tree depth, leaf size, feature share and number of trees.
+- `SVM/Group22_SVM.ipynb` compares linear and RBF kernels and runs the grid search plus a random search over preprocessing and SVC settings.
+
+`notebooks/Open-Ended Section/Group22_Open-Ended_Section.ipynb` uses the winning logistic regression for a deeper interpretation: permutation importance, SHAP values, feature effects across purchase history groups, repeat rates, and examples of false positives and false negatives. It does not read other notebook outputs, so it can run after the exploration notebook.
+
+## Running the notebooks
+
+The notebooks already contain their outputs, so GitHub shows the tables and figures without a local run. To reproduce the results, use one of the two environments below. Both use Python 3.14 and pin the same package versions.
+
+### Common first step
+
+```bash
+git clone https://github.com/MohamedTrikiSoftwareEngineer/ML_Group_22.git
+cd ML_Group_22
+```
+
+### Option A: Conda environment
+
+Use this option if you have Anaconda or Miniconda installed. The environment name `ml_group_22` comes from `environment.yml`.
 
 ```bash
 conda env create -f environment.yml
 conda activate ml_group_22
 python -m ipykernel install --sys-prefix --name ml_group_22 --display-name "Python (ml_group_22)"
+jupyter lab
 ```
 
-Open the notebooks in `01_notebooks/`, pick the `Python (ml_group_22)` kernel, and run 01, 02, 03 and 04
-in that order. The working directory has to be `01_notebooks/` because each notebook finds the project
-root as `Path.cwd().parent`. The course CSVs are already in `data/`, and a full run takes about a
-minute. The intermediate tables land back in `data/`, the figures, metrics and logs in `artifacts/`, and
-the submission in `deliverables/`. Those folders are tracked empty on purpose, since the notebooks never
-create a directory.
+### Option B: Python virtual environment with pip
 
-The two environment files pin every package to an exact version, not a range; Python is pinned to its
-minor version, with the tested patch release named in a comment inside `environment.yml`. Together they
-pin the environment that produced the committed outputs and the Kaggle file: Python 3.14, pandas 3.0.6
-and scikit-learn 1.9.1. We tried ranges at first, but a clean environment built later pulled newer
-scikit-learn and numpy and changed the probabilities, the tuned threshold and the submission. The pins
-are what make the Kaggle file reproducible, and the earlier Python 3.11 set is recorded in a comment
-inside `environment.yml` because it does not reproduce them.
+Use this option if you have Python 3.14 installed and prefer pip. Run the commands for your operating system from the repository root.
 
-## How we worked
+Windows:
 
-Notebook 01 is where we got to know the data. We checked what each column means, whether the customer and
-transaction keys are clean, how many customers repeat, and where the missing values come from. Two things
-stood out. 65 training rows are empty from top to bottom, and the test set has none of them. And some
-values are not missing at all but impossible, like a billion used as a placeholder or a negative amount,
-so we treated them as invalid and flagged them instead of filling them with a median.
+```bash
+py -3.14 -m venv .venv
+.venv\Scripts\activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python -m ipykernel install --sys-prefix --name ml_group_22 --display-name "Python (ml_group_22)"
+jupyter lab
+```
 
-Notebook 02 turns those findings into a usable table. We drop the empty training rows, keep every test
-row, fill the structural gaps in the purchase history with zero and a flag, join the customer file on a
-key we checked first, group the rare levels of `transport_method` before encoding, impute the rest,
-apply a log transform, and standardise only the numeric columns. The flags and the one hot columns keep
-their natural scale because scaling them made the model worse when we tested it.
+If the `py` launcher is not available on Windows, use `python -m venv .venv` with Python 3.14 on your PATH.
 
-Notebook 03 applies the five selection stages from class per concept rather than per dummy column. The
-one hot columns of one category are not independent variables, so treating each of them as a separate
-candidate would have been misleading. The candidate sets are compared by cross validated F1 on folds cut
-in time order, with a random fold check and a grouped check on `customer_id` printed beside them. The set
-we keep gives up 0.0025 F1 against the best one and holds 63 columns instead of 125, which is inside the
-tolerance the fold spread allows, and notebook 04 scores both before choosing.
+macOS and Linux:
 
-Notebook 04 picks the protocol before the model. It scores the same logistic regression under a random
-split, a customer grouped split and `TimeSeriesSplit`, and keeps the last one, because every row we are
-scored on is later than every row we can fit on. The audit printed beside it is what decides: the grouped
-split does keep customers on one side, but 99.8% of the rows it scores are earlier than the newest row it
-was fitted on, so it predicts the past out of the future, while the time ordered split is 0% on that
-measure. The grouped number stays in the table as the floor for the customers we have never met. On those
-folds notebook 04 runs the grid searches over logistic regression, a decision tree, a PCA variant and a
-dummy baseline, tunes the decision threshold on out of fold probabilities, and checks the result again
-under nested validation. The imputer and the scaler are fitted on training rows only, and the test set is
-never used to fit anything. We stayed inside the course toolkit throughout: CSV instead of pickle,
-`cross_validate` and `GridSearchCV` instead of the shortcuts, and no boosting, random forests, kNN or SVM.
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python -m ipykernel install --sys-prefix --name ml_group_22 --display-name "Python (ml_group_22)"
+jupyter lab
+```
 
-## What we got
+Both options register the same Jupyter kernel, `Python (ml_group_22)`. The notebooks store this kernel name in their metadata, so Jupyter should select it automatically. If Jupyter asks for a kernel, choose `Python (ml_group_22)`. Use only one option. The `.venv` folder is ignored by Git.
 
-The conservative number is the customer grouped one, 0.740, because it pretends every customer is new. It
-scores the plain reference model of the protocol comparison, since grouping is a check on the split rather
-than a candidate worth submitting. The headline is the time ordered 0.761, since no fold is ever fitted on
-the future, and the nested 0.759 sits just under it, which says the tuned threshold adds nothing of its
-own. Most of the test set is not new, about 94.5% of the rows belong to customers already in train, and the
-chronological holdout reflects that: 0.785 overall, 0.793 on returning customers and 0.710 on first timers.
-The submitted file scored 0.795 on the public leaderboard against the 0.721 majority baseline on the same
-folds.
+### Run order
 
-The final model uses 125 columns and a logistic regression with `C = 0.01`. The threshold that gave the
-best out of fold F1 was 0.4651. We also scored the smaller set from notebook 03, 63 columns, but the full
-set scores higher on the same folds, so the submission uses it.
+Keep Jupyter open at the repository root. Each notebook finds the repository root by moving up from its folder until it sees `data/train.csv`, so you can open notebooks from the file browser without changing directory. In Jupyter, use Kernel > Restart Kernel and Run All Cells for each notebook.
 
-## What we hand in
+1. Open `notebooks/Exploration/Group22_Exploration.ipynb` and run all cells. This notebook writes `data/train_raw.csv`, `data/test_raw.csv` and `data/clientes_raw.csv`, which three model notebooks need.
+2. Open any model notebook and run all cells: KNN, Logistic Regression, Naive Bayes, Random Forest or SVM.
+3. Open `notebooks/Open-Ended Section/Group22_Open-Ended_Section.ipynb` and run all cells. It only needs the files in `data/`.
 
-The graded report is `deliverables/Group_22_handout_text.pdf`, two pages with the title and our names in a
-header at the top of the first one. The Kaggle file is
-`deliverables/ML_Group_22_Version05.csv`, 986 rows in the template order. For Moodle we pack the four
-executed notebooks, `environment.yml`, a short `README.txt` with the run steps and the empty `data/`,
-`artifacts/` and `deliverables/` folders into `submission/ML_Group22_Notebook.zip`. The course CSVs are
-not in the zip because they belong to the course, and neither the archive nor the `submission/` folder it
-is built in is tracked in git, because both are only copies of files that are.
+### Outputs and runtime
 
-## Team
+Every notebook creates its own folder under `artifacts/` for figures, logs, features and metrics. The model notebooks also write a Kaggle submission CSV to a local output folder. Both folders are ignored by Git. The exploration notebook writes the generated raw CSV copies into `data/`, and those files are ignored as well. Existing outputs in the notebooks can be overwritten safely.
 
-Gustavo, Wael and Mohamed.
+On a laptop CPU, the SVM notebook takes about 1 hour 40 minutes because each SVC fit with `probability=True` runs internal cross-validation, and the random search scores 40 settings over five folds. The other model notebooks take about 20 to 30 minutes each. The exploration notebook finishes in under a minute, and the open-ended notebook is shorter than the model notebooks.
+
+## Reproducibility
+
+- `RANDOM_STATE = 42` is fixed wherever a model or search uses randomness.
+- The validation uses `TimeSeriesSplit` with five folds and a 90-day gap between the training window and the validation window. The folds are ordered by `purchase_date`.
+- The test set is used only for transformation and prediction. Fitting happens on training data or on the training part of each fold.
+- `environment.yml` and `requirements.txt` carry exact version pins. A different scikit-learn or numpy version can change probabilities, threshold choices and the submission file.
